@@ -1,1 +1,28 @@
-# ultima-torcia
+# Ultima torcia · Last Torch
+
+A turn-based, first-person dungeon crawler for phone and computer, in Italian and English. Explore four dreamed worlds, take the sleeping king's crown and walk back out.
+
+**Play:** https://zanghel-lts.github.io/ultima-torcia/ (once GitHub Pages is on)
+
+Everything is made by code: pictures, music and effects. No tracking, no accounts; your game is saved only on your device.
+
+## Files
+| File | What it holds |
+|---|---|
+| `index.html` | Screen and controls |
+| `engine.js` | Rules only |
+| `content.js` | Monsters, items, floors, prices: all the numbers |
+| `ui.js` | All words, Italian and English |
+| `art.js`, `sound.js` | Pictures, music and effects |
+| `DESIGN.md` | Rules, decisions and balance on one page |
+
+There is no build step: open `index.html` in a browser.
+
+## Checks
+```
+node test.cjs            # 1,000 dungeons and simulated players, no installation needed
+node browser-test.cjs    # whole games through the real buttons (needs Playwright)
+node sound-test.cjs      # level of every sound (needs Playwright)
+```
+
+The lettering is Delius, under the SIL Open Font License (`delius-LICENSE.txt`).

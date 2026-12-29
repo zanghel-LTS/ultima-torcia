@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Ultima torcia</title>
+<meta name="claude:search" content="Ultima torcia (Last Torch) is a turn-based first-person dungeon crawler in Italian and English, on a grid like the classic 1980s and 1990s ones. You explore four dreamlike worlds, fight strange creatures, level up, trade with merchants, equip gear from a backpack, take a sleeping king's crown and walk back out. Inked line art with flat colour, surreal skies and landmarks, a character sheet, an inventory, a map you can tap to walk, and music and sound effects made by code.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Delius;src:url(delius.woff2) format('woff2');font-display:swap}
+:root{color-scheme:light;--case:#1d6b7c;--deep:#124653;--ink:#231942;--paper:#fff3da;--red:#c9313f;--gold:#ffd84d;--sky:#8fd8d2;--hand:Delius,'Trebuchet MS',sans-serif}
+[data-world="1"]{--case:#5d3f92;--deep:#3e2869}[data-world="2"]{--case:#9a3657;--deep:#6d213c}[data-world="3"]{--case:#3f5a94;--deep:#293d6b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--case);color:var(--paper);font:16px/1.36 var(--hand);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font:18px/1.12 var(--hand);min-height:44px;padding:5px 9px;box-shadow:0 3px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:none}
+button.go{background:var(--red);color:#fff}
+button.dim{background:var(--deep);color:var(--paper)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,h3{font-weight:400;line-height:1.05;margin:0}h1{font-size:38px}h2{font-size:32px}h3{font-size:20px;color:var(--gold)}
+p{margin:0}
+[hidden]{display:none!important}
+#app{height:100%;max-width:520px;margin:auto;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#hud{display:flex;gap:14px;align-items:center;height:24px}
+#hud .bar{flex:1;height:22px}
+.bar{height:16px;background:var(--deep);border:2px solid var(--ink);border-radius:8px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:#e8485a}
+.bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:#fff;text-shadow:0 0 3px var(--ink),0 0 3px var(--ink)}
+#flames{display:flex;gap:7px;align-items:center;padding-right:3px}
+#flames i{width:14px;height:14px;background:var(--gold);border:2px solid var(--ink);border-radius:3px 50% 50% 50%;transform:rotate(45deg)}
+#flames i.out{background:var(--deep)}
+#view{flex:1 1 200px;min-height:170px;max-height:480px;position:relative;border-radius:6px;overflow:hidden;background:var(--deep);border:2px solid var(--ink)}
+.snd{width:46px;height:46px;padding:0}.snd svg{width:28px;height:28px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.snd[aria-pressed=true] .not,.snd[aria-pressed=false] .yes{display:none}
+#view .snd{position:absolute;left:6px;top:6px}
+canvas.full{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chip{position:absolute;left:-2px;bottom:-2px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);padding:2px 10px 3px;border-radius:0 8px 0 0;font-size:16px}
+#mini{position:absolute;top:6px;right:6px;width:96px;height:96px;padding:0;border-radius:6px;overflow:hidden}
+#mini canvas{width:92px;height:92px;display:block}
+#foe{position:absolute;inset:0 0 auto;background:var(--paper);color:var(--ink);border-bottom:2px solid var(--ink);padding:5px 10px 6px;line-height:1.2}
+#foe>div:first-child{display:flex;align-items:center;gap:10px;font-size:18px}
+#foe .bar{flex:1}
+#foe p{margin-top:3px}
+#msg{flex:1;min-height:44px;display:flex;align-items:center;line-height:1.25}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.top button{flex:none}
+#tools{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#tools button,#tools>span{height:54px;display:flex;align-items:center;justify-content:center;gap:3px;padding:0;font-size:15px}
+#tools>span{border:2px dashed #ffffff66;border-radius:10px;font-size:15px}
+#tools canvas{width:34px;height:34px;flex:none}
+#tools #openhero,#tools #openbag{flex-direction:column;gap:0;font-size:14px;line-height:1.05;position:relative}#openhero canvas,#openbag canvas{width:30px;height:30px}#tools em{position:absolute;top:2px;right:4px;font-style:normal;font-size:14px}#tools .new{background:var(--gold)}
+#panel{height:148px;flex:none;display:grid;position:relative}
+#walk{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:9px 7px;padding-bottom:3px}
+#walk svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+#ctx,#place{grid-column:2/4}#ctx{font-size:20px}
+#place{display:grid;place-items:center;font-size:18px}
+#fight{display:grid;grid-template-columns:repeat(6,1fr);gap:9px 7px;padding-bottom:3px}
+#fight button{grid-column:span 2;font-size:19px;padding:3px}#fight button:nth-child(n+4){grid-column:span 3}
+#fight small{display:block;font-size:15px;line-height:1.1;margin-top:4px}
+#power.ready{background:var(--gold)}
+#card{display:flex;flex-direction:column;gap:8px;position:absolute;inset:auto -4px 0;min-height:100%;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:9px 11px 11px}
+#card p{flex:1;line-height:1.3}
+.row{display:flex;gap:8px}.row>*{flex:1 1 0}
+#card .row{gap:6px}#card .row button{padding-inline:3px;font-size:17px}
+#card small{display:block;font-size:14px;line-height:1.15;margin-top:3px}
+.pick{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px!important;line-height:1.05}
+.pick canvas{width:34px;height:34px}
+.sheet{position:fixed;inset:0;background:var(--case);z-index:2;overflow:auto}
+.sheet>div{min-height:100%;max-width:520px;margin:auto;padding:14px 14px 18px;display:flex;flex-direction:column;gap:12px}
+.pic{position:relative;flex:1 1 220px;min-height:190px;max-height:460px;border-radius:6px;overflow:hidden;border:2px solid var(--ink)}
+#title p{font-size:17px}#start{font-size:25px;min-height:60px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin:0}
+dl div{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--deep);padding:4px 0}dd{margin:0;font-size:18px}
+#big{font-size:44px;line-height:1;color:var(--gold)}
+#share{width:100%;height:88px;background:var(--deep);border:2px solid var(--ink);border-radius:10px;padding:8px 10px;line-height:1.35;resize:none;user-select:text;-webkit-user-select:text}
+#seed{width:100%;background:var(--deep);border:2px solid var(--ink);border-radius:10px;min-height:48px;padding:0 12px;font-size:18px;user-select:text;-webkit-user-select:text}
+#mapbig canvas{width:min(100%,62vh);aspect-ratio:1;margin:auto;display:block;border-radius:6px;border:2px solid var(--ink);cursor:pointer;touch-action:manipulation}
+#legend{display:flex;flex-wrap:wrap;gap:5px 16px;font-size:15px}
+#legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+.tabs{display:flex;gap:7px;flex:1}.tabs button{flex:1;padding-inline:4px}.tabs button[aria-selected=true]{background:var(--paper);color:var(--ink)}.tabs button[aria-selected=false]{background:var(--deep);color:var(--paper)}
+#who{display:grid;grid-template-columns:42% 1fr;gap:14px;align-items:stretch}
+#who .pic{min-height:226px;flex:none}
+#who>div:last-child{display:flex;flex-direction:column;gap:7px;justify-content:center}
+#stats{display:grid;gap:7px}
+#stats>div{display:grid;grid-template-columns:44px 1fr auto;gap:11px;align-items:center;background:var(--deep);border:2px solid var(--ink);border-radius:10px;padding:5px 9px;min-height:54px}
+#stats b{font-weight:400;font-size:30px;line-height:1;text-align:center;color:var(--gold)}
+#stats small{display:block;font-size:15px;line-height:1.15}
+#stats button{width:48px;font-size:26px;padding:0;background:var(--gold)}
+.facts{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--deep);padding-bottom:3px}.facts span:last-child{text-align:right}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.slots.bag{grid-template-columns:repeat(5,1fr)}
+.slots button,.slots>span{min-height:62px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;line-height:1.05;position:relative}
+.slots>span{border:2px dashed #ffffff55;border-radius:10px}
+.slots canvas{width:44px;height:44px}
+.slots button[aria-pressed=true]{background:var(--gold)}
+.slots em{position:absolute;right:4px;bottom:2px;font-style:normal;font-size:16px;background:var(--paper);border-radius:6px;padding:0 3px}
+.slots.bag button[aria-pressed=true] em{background:var(--gold)}
+#detail,.ware{background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;padding:10px 12px 13px;display:flex;flex-direction:column;gap:8px;min-height:176px}.ware{min-height:150px}
+#detail h3,.ware h3{color:var(--ink)}#detail .row,.ware .row{margin-top:auto}
+#detail .diff,.ware .diff{display:flex;flex-wrap:wrap;gap:4px 14px}.up{color:#0c6b4f}.worse{color:#a81f35}
+#stall{position:relative;height:146px;flex:none;border:2px solid var(--ink);border-radius:6px;overflow:hidden}
+#stall p{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);padding:5px 10px;line-height:1.2}
+#goods{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#goods button{min-height:74px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;line-height:1.05;position:relative}
+#goods canvas{width:44px;height:44px}#goods button[aria-pressed=true]{background:var(--gold)}#goods .dear span{color:#a81f35}
+#goods em{position:absolute;right:4px;top:2px;font-style:normal;font-size:14px}
+#hname{font-size:26px;line-height:1.1;width:100%;background:var(--deep);border:2px solid var(--ink);border-radius:8px;padding:3px 8px;min-height:44px;user-select:text;-webkit-user-select:text}
+#htitle{color:var(--gold);font-size:18px}
+#beaten{display:flex;flex-wrap:wrap;gap:5px 14px}
+#herotab .slots button{min-height:76px}
+@media(max-height:620px){#tools #openhero canvas,#tools #openbag canvas{width:26px;height:26px}#app{gap:6px;padding:6px 12px 8px}#panel{height:134px}#tools button,#tools>span{height:46px}#msg{min-height:40px;font-size:15px}#card p{font-size:15px;line-height:1.22}}
+@media(prefers-reduced-motion:no-preference){.step{animation:step .16s ease-out}.tl{animation:tl .16s ease-out}.tr{animation:tr .16s ease-out}.hurt{animation:hurt .25s}}
+@keyframes step{from{transform:scale(.92)}}@keyframes tl{from{transform:translateX(-10%)}}@keyframes tr{from{transform:translateX(10%)}}
+@keyframes hurt{25%{transform:translate(-7px,3px)}50%{transform:translate(6px,-3px)}75%{transform:translate(-3px,2px)}}
+</style>
+</head>
+<body>
+<main id="app" hidden>
+  <div id="hud"><div class="bar" id="hpbar"><i></i><span></span></div><div id="flames" role="img"></div></div>
+  <div id="view"><canvas id="scene" class="full"></canvas>
+    <div id="chip" class="chip"></div>
+    <button class="snd"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6Z"/><path class="yes" d="M21 12a5.5 5.5 0 0 1 0 8M24 8a11 11 0 0 1 0 16"/><path class="not" d="M22 12l7 8M29 12l-7 8"/></svg></button>
+    <button id="mini"><canvas></canvas></button>
+    <div id="foe" hidden><div><span></span><div class="bar"><i></i><span></span></div></div><p></p></div>
+  </div>
+  <div class="top"><div id="msg" role="status" aria-live="polite"></div><button class="dim" id="rules" data-w="rules"></button></div>
+  <div id="tools"></div>
+  <div id="panel">
+    <div id="walk">
+      <button id="left"><svg viewBox="0 0 32 32"><path d="M26 27V14H7M14 6l-8 8 8 8"/></svg></button>
+      <button id="forward"><svg viewBox="0 0 32 32"><path d="M16 28V6M6 15L16 5l10 10"/></svg></button>
+      <button id="right"><svg viewBox="0 0 32 32"><path d="M6 27V14h19M18 6l8 8-8 8"/></svg></button>
+      <button id="around"><svg viewBox="0 0 32 32"><path d="M25 27V15a8.5 8.5 0 0 0-17 0v11M2 20l6 7 6-7"/></svg></button>
+      <button id="ctx" class="go" hidden></button><div id="place"></div>
+    </div>
+    <div id="fight" hidden></div>
+    <div id="card" hidden></div>
+  </div>
+</main>
+
+<div class="sheet" id="title" hidden><div>
+  <div class="top"><h1 data-w="name"></h1><button class="dim lang" data-w="other"></button></div>
+  <div class="pic"><canvas id="poster" class="full"></canvas></div>
+  <p data-w="goal"></p>
+  <button class="go" id="start"></button>
+  <div class="top"><button class="dim" id="rules2" data-w="rules"></button><span id="best"></span><button class="snd dim"><svg viewBox="0 0 32 32"><path d="M5 12v8h5l7 6V6l-7 6Z"/><path class="yes" d="M21 12a5.5 5.5 0 0 1 0 8M24 8a11 11 0 0 1 0 16"/><path class="not" d="M22 12l7 8M29 12l-7 8"/></svg></button></div>
+</div></div>
+
+<div class="sheet" id="end" hidden><div>
+  <h2></h2>
+  <div class="pic" style="min-height:150px"><canvas id="poster2" class="full"></canvas></div>
+  <div class="top"><div><div id="biglabel"></div><div id="big"></div></div><div id="note" style="text-align:right"></div></div>
+  <dl></dl>
+  <button class="go" id="again" data-w="again"></button>
+  <div class="row"><button class="dim" id="same" data-w="same"></button><button class="dim" id="copy" data-w="copy"></button></div>
+  <textarea id="share" readonly aria-label="result"></textarea>
+</div></div>
+
+<div class="sheet" id="mapbig" hidden><div>
+  <div class="top"><h2 id="mapname"></h2><button class="close" data-w="close"></button></div>
+  <p id="maphint" data-w="mapHint"></p>
+  <canvas></canvas><div id="legend"></div>
+</div></div>
+
+<div class="sheet" id="gear" hidden><div>
+  <div class="top"><div class="tabs" role="tablist"><button role="tab" id="tabhero" data-w="hero"></button><button role="tab" id="tabbag" data-w="bag"></button></div><button class="close" data-w="close"></button></div>
+  <div id="herotab" style="display:flex;flex-direction:column;gap:10px">
+    <div id="who"><div class="pic"><canvas id="figure" class="full"></canvas></div><div><input id="hname" maxlength="14" autocomplete="off" spellcheck="false"><div id="htitle"></div><div id="facts" style="display:grid;gap:5px"></div></div></div>
+    <p id="points"></p><div id="stats"></div>
+    <h3 data-w="worn"></h3><div class="slots" id="herogear"></div>
+    <div id="special"></div>
+    <h3 id="foesname"></h3><div id="beaten"></div>
+    <h3 id="runname"></h3><dl id="rundata"></dl>
+  </div>
+  <div id="bagtab" style="display:flex;flex-direction:column;gap:9px">
+    <h3 data-w="worn"></h3><div class="slots" id="wornslots"></div>
+    <div class="top"><h3 id="bagname"></h3><span id="baggold"></span></div><div class="slots bag" id="bagslots"></div>
+    <div id="detail"></div>
+  </div>
+</div></div>
+
+<div class="sheet" id="shop" hidden><div>
+  <div class="top"><h2 id="shopname" style="font-size:24px"></h2><button class="close" data-w="close"></button></div>
+  <div id="stall"><canvas class="full"></canvas><p></p></div>
+  <div class="top"><div class="tabs" role="tablist"><button role="tab" id="tabbuy"></button><button role="tab" id="tabsell"></button></div><span id="shopgold" style="color:var(--gold);font-size:20px"></span></div>
+  <div id="goods"></div>
+  <div id="ware" class="ware"></div>
+  <div id="shopnote" style="font-size:15px"></div>
+</div></div>
+
+<div class="sheet" id="menu" hidden><div>
+  <div class="top"><h2 data-w="rules"></h2><button class="close" data-w="close"></button></div>
+  <div class="row"><button id="music"></button><button id="effects"></button></div>
+  <div id="ruletext" style="display:grid;gap:11px"></div>
+  <button class="dim lang" data-w="other"></button>
+  <label for="seed" data-w="seed"></label>
+  <div class="row"><input id="seed" inputmode="numeric" maxlength="6" autocomplete="off"><button class="dim" id="seedgo" data-w="seedGo"></button></div>
+  <div data-w="seedNote" style="font-size:15px"></div>
+  <button class="dim" id="restart" data-w="restart"></button>
+  <div id="restartq" hidden><p data-w="restartQ" style="margin:0 0 10px"></p><div class="row"><button class="go" id="ryes" data-w="yes"></button><button id="rno" data-w="no"></button></div></div>
+</div></div>
+
+<script src="content.js"></script><script src="engine.js"></script><script src="ui.js"></script><script src="art.js"></script>
+<script src="sound.js"></script>
+<script>{
+const $ = q => document.querySelector(q), all = q => document.querySelectorAll(q), E = makeEngine(Content), Sound = makeSound(), ITEMS = Content.items;
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('ultimatorcia.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('ultimatorcia.' + k, JSON.stringify(v)); } catch {} } };
+let S = null, meta = { lang: (navigator.language || '').startsWith('it') ? 'it' : 'en', tips2: {}, best: 0, name: '', music: true, sfx: true, mute: false }, msg = '', card = null, queue = [], tick = 0, fx = {}, isRecord = false, tipAt = 0, hold = 0, held = false, walkTo = 0, chosen = null;
+const W = () => Words[meta.lang], show = (q, on) => { $(q).hidden = !on; }, nameOf = id => W().i[id][0], textOf = id => W().i[id][1](ITEMS[id]);
+const save = () => { store.set('save', S); store.set('meta', meta); };
+
+// ---- playing ----
+// ---- sound: the music follows the world, the fight and the night; every event has its own effect ----
+function tune() {
+  Sound.set({ music: meta.music && !meta.mute, sfx: meta.sfx && !meta.mute });
+  if (!S || !$('#title').hidden) return Sound.mood({ mode: 'title', world: 0, night: 0, crown: false });
+  const foe = E.foe(S); Sound.mood({ mode: S.over ? 'title' : foe ? foe.type === 'king' ? 'boss' : 'fight' : 'walk', world: S.floor, night: S.over === 'dead' ? 1 : 1 - E.flames(S) / 5, crown: S.crown && !S.over });
+}
+function hear(a, old) {
+  let wait = 0; const ev = S.events.map(e => ({ ...e, weapon: old.worn.weapon }));
+  if (S.at !== old.at && S.floor === old.floor) Sound.play('step'); else if (['left', 'right', 'around'].includes(a.type)) Sound.play('turn');
+  for (const e of ev.slice(0, 6)) { Sound.play(e, wait); wait += .2; }
+}
+function setSound(change) {
+  Object.assign(meta, change); if (change.music || change.sfx) meta.mute = false; if (!meta.mute && !meta.music && !meta.sfx) { if (change.mute === false) meta.music = meta.sfx = true; }
+  store.set('meta', meta); draw(); Sound.wake();
+}
+function newRun(seed) {
+  S = E.newGame(seed ?? Math.floor(Math.random() * 90000) + 10000);
+  msg = W().world[0] + '.'; queue = []; card = null; chosen = null; isRecord = false; stopWalk();
+  tip('move'); hideSheets(); save(); draw();
+}
+function tip(k) { if (!meta.tips2[k]) { meta.tips2[k] = 1; queue.push(k); } }
+const busy = () => card || queue.length || (S.points && !S.fight);
+function act(a) {
+  if (!S || S.over || card || queue.length || (S.points && !S.fight && a.type !== 'raise' && !['use', 'drop', 'swap', 'buy', 'sell'].includes(a.type))) return;
+  const old = S; S = E.act(S, a);
+  const ev = S.events, has = t => ev.some(e => e.t === t), w = W(), ctx = E.context(S);
+  const lines = ev.filter(e => w.e[e.t]).map(e => typeof w.e[e.t] === 'string' ? w.e[e.t] : w.e[e.t](e, w)).filter(Boolean);
+  if ((S.at !== old.at || S.floor !== old.floor) && w.at[ctx] && lines.length < 2) lines.push(w.at[ctx]);
+  msg = lines.slice(-3).join(' ');
+  // each rule is explained once, the first time it matters
+  tune(); hear(a, old);
+  if (S.fight) { tip('fight'); if (!old.fight || old.fight.id !== S.fight.id) tip(E.foe(S).type); if (S.focus >= Content.hero.focus) tip('power'); }
+  else {
+    if (has('crown')) tip('crown'); if (has('stolen')) tip('stolen'); if (has('level')) tip('level');
+    if (has('gold') || has('chest')) tip('gold');
+    const got = ev.find(e => e.t === 'item'); if (got) tip(ITEMS[got.id].slot ? 'gear' : 'item');
+    if (S.steps >= 9) tip('map'); if (E.flames(S) < 5) tip('torch');
+    if (ctx === 'down') tip('stairs'); if (Content.places[ctx]) tip(ctx);
+    if (inSight().some(m => m.type === 'guardian')) tip('guardian');
+  }
+  if (!S.torch) tip('dark');
+  if (S.hp < old.hp) anim('hurt'); else if (S.at !== old.at) anim('step'); else if (a.type === 'left') anim('tl'); else if (a.type === 'right') anim('tr');
+  if (has('strike') || has('burned') || has('power')) { fx.flash = 1; setTimeout(() => { fx.flash = 0; paint(); }, 140); }
+  if (S.over) { stopHold(); const v = S.over === 'dead' ? 0 : E.score(S); isRecord = v > (meta.best || 0); if (isRecord) meta.best = v; queue = []; }
+  if (queue.length) tipAt = Date.now();
+  save(); draw();
+}
+function inSight() { const r = []; let c = S.at; for (let i = 0; i < E.sight(S) && E.open(E.here(S), c, S.dir); i++) { c = E.next(c, S.dir); const m = E.monsterAt(S, c); if (m) { r.push(m); break; } } return r; }
+function anim(c) { const v = $('#scene'); v.classList.remove('step', 'tl', 'tr', 'hurt'); void v.offsetWidth; v.classList.add(c); }
+// something happened that deserves attention: automatic walking stops
+const interesting = known => S.events.length || S.over || S.fight || busy() || inSight().some(m => !known.has(m.id));
+function stopWalk() { clearTimeout(walkTo); walkTo = 0; }
+function travel(target) { // walk to a square already seen
+  stopWalk(); const known = new Set(inSight().map(m => m.id)), floor = S.floor;
+  if (!E.route(S, target, E.guards(E.here(S)))) { if (target !== S.at) { msg = W().noWay; draw(); } return; }
+  (function go() {
+    walkTo = 0; const a = S.floor === floor && E.route(S, target, E.guards(E.here(S))); if (!a || busy() || S.over || S.fight) return;
+    act(a); if (!interesting(known)) walkTo = setTimeout(go, a.type === 'forward' ? 150 : 110);
+  })();
+}
+
+// ---- drawing the screen ----
+function size(canvas) { const b = canvas.getBoundingClientRect(), r = Math.min(2, window.devicePixelRatio || 1) * (b.width < 700 ? 1 : .8); if (!canvas.clientWidth) return null; const w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } return canvas.getContext('2d'); }
+function paint() {
+  if (!$('#title').hidden) { const g = $('#menu').hidden && size($('#poster')); if (g) Art.poster(g, 'title', tick); }
+  else if (!$('#end').hidden) { const g = size($('#poster2')); if (g) Art.poster(g, S.over, tick); }
+  else if (S && ['#mapbig', '#menu', '#gear', '#shop'].every(q => $(q).hidden)) { const g = size($('#scene')); if (g) Art.scene(g, S, E, tick, fx); }
+}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, fn, cls, small) => { const b = el('button', cls, text); b.onclick = fn; if (small) b.append(el('small', '', small)); return b; };
+const pic = id => { const c = el('canvas'); Art.icon(c, id); return c; };
+const picBtn = (id, label, fn, text, cls) => { const b = btn('', fn, cls); b.append(pic(id)); if (text) b.append(el('span', '', text)); b.setAttribute('aria-label', label); return b; };
+
+function draw() {
+  const w = W(); document.documentElement.lang = meta.lang; document.documentElement.dataset.world = S ? S.floor : 0;
+  all('[data-w]').forEach(e => { e.textContent = w[e.dataset.w]; });
+  for (const k of ['left', 'right', 'forward', 'around']) $('#' + k).setAttribute('aria-label', w[k]);
+  $('#mini').setAttribute('aria-label', w.map);
+  const heard = { music: meta.music && !meta.mute, effects: meta.sfx && !meta.mute }; tune();
+  for (const k in heard) { $('#' + k).textContent = `${w[k]}: ${heard[k] ? w.on : w.off}`; $('#' + k).className = heard[k] ? '' : 'dim'; $('#' + k).setAttribute('aria-pressed', heard[k]); }
+  all('.snd').forEach(b => { b.setAttribute('aria-label', w.sound); b.setAttribute('aria-pressed', heard.music || heard.effects); });
+  $('#start').textContent = S && !S.over ? w.resume : w.start;
+  $('#best').textContent = meta.best ? w.best(meta.best) : '';
+  $('#ruletext').replaceChildren(...w.rulesText.map(([h, t]) => { const s = el('section'); s.append(el('h3', '', h), el('p', '', t)); return s; }));
+  if (S) drawRun(w);
+  paint();
+}
+function drawRun(w) {
+  const H = E.hero(S), foe = E.foe(S), ctx = E.context(S);
+  $('#hpbar i').style.width = 100 * S.hp / H.maxHp + '%'; $('#hpbar span').textContent = `${w.hp} ${S.hp}/${H.maxHp}`;
+  $('#flames').replaceChildren(...[1, 2, 3, 4, 5].map(i => el('i', i > E.flames(S) ? 'out' : ''))); $('#flames').setAttribute('aria-label', `${w.torch} ${E.flames(S)}/5`);
+  $('#chip').textContent = `${w.gold} ${S.gold}${S.crown ? ' + ' + w.crown : ''}`; $('#msg').textContent = msg;
+  // character, backpack, and the first two kinds of consumable
+  const quick = S.bag.map((b, i) => [b, i]).filter(([b]) => !ITEMS[b.id].slot).slice(0, 2);
+  $('#tools').replaceChildren(picBtn('head', w.hero, () => openGear('hero'), w.heroShort, S.points ? 'new' : ''), picBtn('bag', w.bag, () => openGear('bag'), w.bag),
+    ...[0, 1].map(k => quick[k] ? picBtn(quick[k][0].id, nameOf(quick[k][0].id), () => openItem(quick[k][1]), '×' + quick[k][0].n) : el('span', '', w.empty)));
+  $('#tools').children[0].id = 'openhero'; $('#tools').children[1].id = 'openbag'; $('#openhero').append(el('em', '', S.level)); $('#openbag').append(el('em', '', S.bag.length));
+  show('#mini', !foe); show('#view .snd', !foe); show('#foe', !!foe);
+  if (!foe) Art.map($('#mini canvas'), S, E, 92);
+  else {
+    const t = E.threat(S), F = Content.hero.focus, P = w.power[H.power];
+    $('#foe span').textContent = w.m[foe.type]; $('#foe .bar i').style.width = 100 * foe.hp / foe.max + '%'; $('#foe .bar span').textContent = `${foe.hp}/${foe.max}`;
+    $('#foe p').textContent = `${w.next} ${w.move[t.name]({ ...t, gold: S.gold })}`;
+    const two = (a, b, id, act, cls) => { const x = btn(a, act, cls, b); x.id = id; return x; };
+    $('#fight').replaceChildren(two(w.attack, w.dmg(...H.hit), 'attack', () => act({ type: 'attack' })), two(w.defend, w.defendSub, 'defend', () => act({ type: 'defend' })),
+      two(P[0], '●'.repeat(S.focus) + '○'.repeat(F - S.focus), 'power', () => act({ type: 'power' }), S.focus >= F ? 'ready' : ''), two(w.item, w.itemSub(usable().length), 'item', openBag), two(w.flee, w.fleeSub(Math.round(100 * E.fleeChance(S))), 'flee', () => act({ type: 'flee' })));
+    $('#power').setAttribute('aria-label', `${P[0]}. ${w.focus} ${S.focus}/${F}`);
+  }
+  // the lower panel shows one thing: an explanation, a choice, a question, the fight or the walking controls
+  const t = queue[0], raise = !t && !card && S.points && !S.fight, c = $('#card');
+  c.className = t ? 'tip' : raise ? 'raise' : '';
+  const fill = (text, buttons) => { const r = el('div', 'row'); r.append(...buttons); c.replaceChildren(el('p', '', text), r); };
+  if (t) fill(w.tips[t], [btn(w.ok, nextTip, 'go')]);
+  else if (raise) fill(w.raiseQ, Object.keys(S.stats).map(k => btn(w.stat[k], () => act({ type: 'raise', stat: k }), '', w.statDo[k])));
+  else if (card) { const k = card(w); fill(k.text, k.buttons); }
+  const on = !!(t || card || raise);
+  show('#card', on); show('#fight', !on && !!foe); show('#walk', !on && !foe);
+  const thing = E.here(S).things[S.at], full = S.bag.length >= Content.hero.bag && ctx === 'swap' && !S.bag.some(b => b.id === thing.id && !ITEMS[b.id].slot);
+  show('#ctx', !!ctx); show('#place', !ctx);
+  $('#ctx').textContent = !ctx ? '' : ctx === 'swap' ? w.ctx[full ? 'swap' : 'take'](nameOf(thing.id)) : ctx === 'leave' && S.crown ? w.leaveWin : w.ctx[ctx];
+  $('#ctx').className = ctx === 'leave' && !S.crown ? 'dim' : 'go'; $('#place').textContent = w.look[S.dir];
+  if (!$('#gear').hidden) drawGear(w); if (!$('#shop').hidden) drawShop(w);
+  if (S.over) drawEnd(w);
+}
+function drawEnd(w) {
+  const dead = S.over === 'dead', score = E.score(S);
+  $('#end h2').textContent = w.end[S.over]; $('#biglabel').textContent = dead ? w.stats.lost : w.stats.score; $('#big').textContent = score;
+  $('#note').textContent = (dead ? w.cause[S.cause] : S.over === 'won' ? w.wonNote(Content.crown) : w.leftNote) + (isRecord ? ' ' + w.record : '');
+  $('#end dl').replaceChildren(...[['deepest', S.deepest + 1], ['level', S.level], ['kills', S.kills], ['seed', S.seed]].map(([k, v]) => { const d = el('div'); d.append(el('dt', '', w.stats[k]), el('dd', '', v)); return d; }));
+  $('#share').value = w.share({ seed: S.seed, over: S.over, score, deepest: S.deepest + 1, level: S.level, kills: S.kills });
+  if ($('#menu').hidden) show('#end', true);
+}
+
+// ---- character sheet and backpack ----
+let tab = 'hero';
+function openGear(which) { if (queue.length || !S || S.over) return; stopWalk(); card = null; tab = which; show('#gear', true); $('#gear').scrollTop = 0; draw(); }
+// name, use, and what would change if you wore it
+function describe(w, id, compare) {
+  const it = ITEMS[id], diff = el('div', 'diff'), kids = [el('h3', '', nameOf(id)), el('p', '', textOf(id))];
+  if (it.slot) { // what would change, or what it gives now
+    const other = E.hero(S, { ...S.worn, [it.slot]: id }), bare = E.hero(S, compare ? S.worn : { ...S.worn, [it.slot]: it.slot === 'weapon' ? 'knife' : null });
+    const rows = [[w.damage, h => `${h.hit[0]}–${h.hit[1]}`, h => h.hit[0] + h.hit[1]], [w.stat.guard, h => h.guard], [w.stat.swift, h => h.swift], [w.hp, h => h.maxHp]];
+    if (compare) for (const [n, f, v] of rows) { const a = f(bare), b = f(other); if (String(a) !== String(b)) diff.append(el('span', (v || f)(other) > (v || f)(bare) ? 'up' : 'worse', `${n} ${a} → ${b}`)); }
+    if (it.power) diff.append(el('span', '', `${w.special}: ${w.power[it.power][0]}. ${w.power[it.power][1]}`)); if (it.slowTorch) diff.append(el('span', 'up', w.slow)); if (it.gold) diff.append(el('span', 'up', w.more(Math.round((it.gold - 1) * 100))));
+    if (diff.childNodes.length) kids.push(diff);
+  }
+  return kids;
+}
+function drawGear(w) {
+  const H = E.hero(S), isHero = tab === 'hero', T = w.sheet;
+  $('#tabhero').setAttribute('aria-selected', isHero); $('#tabbag').setAttribute('aria-selected', !isHero); $('#herotab').style.display = isHero ? 'flex' : 'none'; $('#bagtab').style.display = isHero ? 'none' : 'flex';
+  if (isHero) {
+    const fact = (a, b) => { const d = el('div', 'facts'); d.append(el('span', '', a), el('span', '', b)); return d; }, xp = el('div', 'bar'), i = el('i'), t = el('span', '', `${S.xp}/${H.need}`);
+    i.style.cssText = `width:${100 * S.xp / H.need}%;background:#3f97a0`; xp.append(i, t); xp.style.height = '20px';
+    const own = S.stats, top = Object.keys(own).filter(k => own[k] === Math.max(...Object.values(own))), rank = S.level >= 7 ? 2 : S.level >= 4 ? 1 : 0;
+    if (document.activeElement !== $('#hname')) $('#hname').value = meta.name || T.noname; $('#hname').setAttribute('aria-label', T.name);
+    $('#htitle').textContent = T.titles[top.length === 1 ? top[0] : 'even'][rank];
+    $('#herogear').replaceChildren(...Object.keys(S.worn).map(k => S.worn[k] ? picBtn(S.worn[k], nameOf(S.worn[k]), () => { tab = 'bag'; chosen = ['worn', k]; $('#gear').scrollTop = 0; draw(); }, nameOf(S.worn[k])) : el('span', '', `${w.slot[k]}: ${w.noCharm}`)));
+    const beaten = Object.entries(S.beaten || {}); $('#foesname').textContent = `${T.foes}: ${S.kills}`; $('#beaten').replaceChildren(...(beaten.length ? beaten.map(([m, n]) => el('span', '', `${w.m[m]} ×${n}`)) : [el('span', '', T.none)]));
+    $('#runname').textContent = T.run; $('#rundata').replaceChildren(...[[T.world, `${S.floor + 1}/4`], [w.stats.steps, S.steps], [w.gold, S.gold], [T.spent, S.spent || 0], [T.lessons, `${S.lessons || 0}/4`], [T.best, meta.best || 0]].map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
+    $('#facts').replaceChildren(el('div', '', `${w.level(S.level)} · ${w.xp}`), xp, fact(w.hp, `${S.hp}/${H.maxHp}`), fact(w.damage, `${H.hit[0]}–${H.hit[1]}`), fact(w.dodge, Math.round(H.dodge * 100) + '%'));
+    $('#points').textContent = S.points ? w.raiseQ : ''; show('#points', !!S.points);
+    $('#stats').replaceChildren(...['might', 'guard', 'swift'].map(k => { const d = el('div'), m = el('div', '', w.stat[k]); m.append(el('small', '', w.statDo[k]), el('small', '', T.base(own[k], H[k] - own[k]))); d.append(el('b', '', H[k]), m); if (S.points && !S.fight) { const b = btn('+', () => { card = null; act({ type: 'raise', stat: k }); }); b.setAttribute('aria-label', `${w.stat[k]} +1`); d.append(b); } return d; }));
+    const P = w.power[H.power]; $('#special').replaceChildren(el('h3', '', `${w.special}: ${P[0]}`), el('p', '', P[1])); Art.figure($('#figure'), S, tick);
+    return;
+  }
+  const same = (k, v) => chosen && chosen[0] === k && chosen[1] === v, press = (b, on) => { b.setAttribute('aria-pressed', on); return b; }, choose = (k, v) => () => { chosen = [k, v]; draw(); };
+  $('#wornslots').replaceChildren(...Object.keys(S.worn).map(k => S.worn[k] ? press(picBtn(S.worn[k], nameOf(S.worn[k]), choose('worn', k), w.slot[k]), same('worn', k)) : el('span', '', `${w.slot[k]}: ${w.noCharm}`)));
+  $('#bagname').textContent = `${w.bag} ${S.bag.length}/${Content.hero.bag}`; $('#baggold').textContent = `${w.gold} ${S.gold}`;
+  $('#bagslots').replaceChildren(...Array.from({ length: Content.hero.bag }, (_, i) => { const b = S.bag[i]; if (!b) return el('span'); const x = press(picBtn(b.id, nameOf(b.id), choose('bag', i)), same('bag', i)); if (b.n > 1) x.append(el('em', '', '×' + b.n)); return x; }));
+  const d = $('#detail'), thing = E.here(S).things[S.at], swapping = E.context(S) === 'swap' && S.bag.length >= Content.hero.bag;
+  if (chosen && chosen[0] === 'bag' && !S.bag[chosen[1]]) chosen = null;
+  if (!chosen) return d.replaceChildren(el('p', '', swapping ? w.swapNote(nameOf(thing.id)) : w.pick));
+  const inBag = chosen[0] === 'bag', slot = chosen[1], id = inBag ? S.bag[slot].id : S.worn[slot], it = ITEMS[id], kids = describe(w, id, inBag);
+  const row = el('div', 'row');
+  if (inBag) {
+    const go = type => () => { act({ type, slot }); if (type !== 'use' || !it.slot) chosen = null; if (type === 'swap' || !it.slot || S.fight) show('#gear', false); else if (type === 'use') chosen = ['worn', it.slot]; draw(); };
+    if (S.fight && it.slot) kids.push(el('p', '', w.notNow));
+    else {
+      row.append(btn(it.slot ? w.wear : w.use, go('use'), 'go')); if (!S.fight) { if (swapping && S.bag[slot].n === 1) row.append(btn(w.swapHere(nameOf(thing.id)), go('swap'))); else row.append(btn(w.drop, go('drop'))); }
+    }
+  }
+  if (row.childNodes.length) kids.push(row); d.replaceChildren(...kids);
+}
+
+// ---- the merchant's stall ----
+let side = 'buy', ware = null;
+function openShop() { side = 'buy'; ware = null; stopWalk(); show('#shop', true); $('#shop').scrollTop = 0; Sound.play('merchant'); draw(); }
+function drawShop(w) {
+  const P = E.shop(S), T = w.shop; if (!P) return show('#shop', false);
+  const buying = side === 'buy', [name, line] = w.merchant[S.floor];
+  $('#shopname').textContent = name; $('#stall p').textContent = line; $('#shopgold').textContent = `${w.gold} ${S.gold}`; $('#shopnote').textContent = T.note;
+  for (const [q, on, t] of [['#tabbuy', buying, T.buy], ['#tabsell', !buying, T.sell]]) { $(q).textContent = t; $(q).setAttribute('aria-selected', on); }
+  const g = size($('#stall canvas')); if (g) Art.stall(g, S.floor, tick);
+  const cell = (key, id, price, n, label) => { const b = picBtn(id, `${label}, ${price} ${w.gold}`, () => { ware = key; draw(); }, price, buying && price > S.gold ? 'dear' : ''); b.setAttribute('aria-pressed', ware === key); if (n > 1) b.append(el('em', '', '×' + n)); return b; };
+  const lesson = E.lesson(S), list = buying ? P.stock.map((b, i) => cell(i, b.id, E.priceOf(b.id), b.n, nameOf(b.id))) : S.bag.map((b, i) => cell(i, b.id, E.offer(b.id), b.n, nameOf(b.id)));
+  if (buying && !P.taught) list.push(cell('lesson', 'lesson', lesson, 1, T.lesson));
+  $('#goods').replaceChildren(...(list.length ? list : [])); if (ware !== null && ware !== 'lesson' && !(buying ? P.stock : S.bag)[ware] || ware === 'lesson' && (P.taught || !buying)) ware = null;
+  const d = $('#ware'), row = el('div', 'row'), kids = [];
+  if (ware === null) kids.push(el('p', '', list.length ? buying ? T.pick : T.pickSell : buying ? T.sold : T.empty));
+  else if (ware === 'lesson') { kids.push(el('h3', '', T.lesson), el('p', '', T.lessonText)); if (S.gold < lesson) kids.push(el('p', 'no worse', T.short(lesson - S.gold))); else row.append(btn(T.buyIt(lesson), () => { act({ type: 'learn' }); show('#shop', false); draw(); }, 'go')); }
+  else {
+    const id = (buying ? P.stock : S.bag)[ware].id, price = E.priceOf(id); kids.push(...describe(w, id, true));
+    if (buying) {
+      if (S.gold < price) kids.push(el('p', 'no worse', T.short(price - S.gold))); else if (!E.fits(S, id)) kids.push(el('p', 'no worse', T.full));
+      else row.append(btn(T.buyIt(price), () => { act({ type: 'buy', i: ware }); if (ITEMS[id].slot) { side = 'sell'; ware = S.bag.length - 1; } else if (!E.shop(S).stock.some((b, i) => b.id === id && i === ware)) ware = null; draw(); }, 'go')); // equipment: straight to "wear it"
+    } else {
+      if (ITEMS[id].slot) row.append(btn(w.wear, () => { act({ type: 'use', slot: ware }); draw(); }, 'go'));
+      row.append(btn(T.sellIt(E.offer(id)), () => { act({ type: 'sell', slot: ware }); if (!S.bag[ware] || S.bag[ware].id !== id) ware = null; draw(); }));
+    }
+  }
+  if (row.childNodes.length) kids.push(row); d.replaceChildren(...kids);
+}
+
+// ---- cards in the lower panel ----
+function nextTip() { if (Date.now() - tipAt < 350) return; queue.shift(); tipAt = Date.now() - 200; draw(); }
+const setCard = c => { stopWalk(); card = c; draw(); }, closeCard = () => setCard(null), doAct = a => { card = null; act(a); };
+const usable = () => S.bag.map((b, i) => [b, i]).filter(([b]) => ['any', 'fight'].includes(ITEMS[b.id].where));
+function openItem(i) {
+  if (queue.length) return; const id = S.bag[i].id;
+  setCard(w => ({ text: `${nameOf(id)}. ${textOf(id)}`, buttons: [btn(w.use, () => doAct({ type: 'use', slot: i }), 'go'), btn(w.back, closeCard)] }));
+}
+function openBag() {
+  if (!usable().length) { msg = W().noItem; return draw(); }
+  setCard(w => ({ text: w.whichUse, buttons: [...usable().map(([b, i]) => picBtn(b.id, nameOf(b.id), () => openItem(i), `×${b.n}`, 'pick')), btn(w.back, closeCard)] }));
+}
+function context() {
+  stopWalk(); const c = S && E.context(S); if (!c || busy()) return;
+  if (c === 'leave' && !S.crown) setCard(w => ({ text: w.leaveQ(S.gold), buttons: [btn(w.leaveYes, () => doAct({ type: 'leave' })), btn(w.no, closeCard, 'go')] }));
+  else if (c === 'swap') { act({ type: 'take' }); if (E.context(S) === 'swap') { chosen = null; openGear('bag'); } }
+  else if (c === 'merchant') openShop();
+  else if (Content.places[c]) act({ type: 'place' });
+  else act({ type: c });
+}
+
+// ---- sheets: title, map, rules, ending ----
+function hideSheets() { all('.sheet').forEach(e => { e.hidden = true; }); show('#app', true); }
+function openMenu() { stopWalk(); show('#menu', true); $('#menu').scrollTop = 0; show('#restartq', false); $('#restart').hidden = !(S && !S.over); $('#seed').value = S ? S.seed : ''; }
+function openMap() {
+  if (!S || S.fight) return; stopWalk(); show('#mapbig', true); const w = W(), c = $('#mapbig canvas'); $('#mapname').textContent = w.world[S.floor]; $('#maphint').textContent = w.mapHint;
+  Art.map(c, S, E, Math.round(c.getBoundingClientRect().width));
+  const tri = 'background:#2f9fb0;clip-path:polygon(50% 0,100% 100%,0 100%)';
+  $('#legend').replaceChildren(...w.legend.map((t, i) => { const s = el('span'), k = el('i'); k.style.cssText = [tri, 'background:#e2703a;clip-path:polygon(50% 100%,100% 0,0 0)', 'background:#ffd84d;border-radius:50%', 'background:#b48be0', 'background:#d9434e;border-radius:50%', 'background:#8fd49f;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)', 'background:#ffd84d;border:3px solid #d9434e;border-radius:50%'][i]; s.append(k, t); return s; }));
+}
+function tapMap(e) {
+  const b = e.currentTarget.getBoundingClientRect(), n = E.N, u = (b.width - 4) / (n + .6), x = Math.floor((e.clientX - b.left - 2) / u - .3), y = Math.floor((e.clientY - b.top - 2) / u - .3), q = y * n + x;
+  if (x < 0 || y < 0 || x >= n || y >= n) return;
+  if (!E.here(S).seen[q] || !E.route(S, q, E.guards(E.here(S)))) { $('#maphint').textContent = q === S.at ? W().e.cant({ why: 'already' }) : W().noWay; return; }
+  closeSheet(); travel(q);
+}
+function closeSheet() { show('#menu', false); show('#mapbig', false); show('#gear', false); show('#shop', false); chosen = null; draw(); }
+
+// ---- controls ----
+for (const k of ['left', 'right', 'around']) $('#' + k).onclick = () => { stopWalk(); act({ type: k }); };
+function stopHold() { clearTimeout(hold); hold = 0; }
+$('#forward').onpointerdown = () => { held = false; stopHold(); stopWalk(); const known = new Set(inSight().map(m => m.id)); hold = setTimeout(function again() { held = true; hold = 0; const m = E.ahead(S) >= 0 && E.monsterAt(S, E.ahead(S)); if (m) return; const n = S.steps; act({ type: 'forward' }); if (S.steps !== n && !interesting(known) && !E.context(S)) hold = setTimeout(again, 200); }, 380); };
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, stopHold);
+$('#forward').onclick = () => { stopWalk(); if (!held) act({ type: 'forward' }); held = false; };
+$('#forward').oncontextmenu = e => e.preventDefault();
+$('#ctx').onclick = context; $('#mini').onclick = openMap; $('#mapbig canvas').onclick = tapMap; $('#rules').onclick = $('#rules2').onclick = openMenu;
+$('#tabhero').onclick = () => { tab = 'hero'; draw(); }; $('#tabbag').onclick = () => { tab = 'bag'; draw(); };
+$('#tabbuy').onclick = () => { side = 'buy'; ware = null; draw(); }; $('#tabsell').onclick = () => { side = 'sell'; ware = null; draw(); };
+$('#hname').onfocus = e => e.target.select(); $('#hname').oninput = e => { meta.name = e.target.value.trim(); store.set('meta', meta); }; $('#hname').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; $('#hname').onblur = draw;
+for (const [q, k] of [['#music', 'music'], ['#effects', 'sfx']]) $(q).onclick = () => { const was = meta[k] && !meta.mute; if (meta.mute) { meta.music = meta.sfx = false; meta.mute = false; } setSound({ [k]: !was }); };
+const mute = () => setSound({ mute: !(meta.mute || !meta.music && !meta.sfx) });
+all('.snd').forEach(b => { b.onclick = mute; });
+// sound may only start after a tap; any button without a sound of its own makes a small click
+let heardBefore = 0; addEventListener('click', () => { heardBefore = Sound.plays; Sound.wake(); }, true); addEventListener('click', e => { if (Sound.plays === heardBefore && e.target.closest('button')) Sound.play('tap'); });
+for (const e of ['touchend', 'pointerup', 'keydown']) addEventListener(e, () => Sound.wake(), true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.sleep(); else if (Sound.state !== 'none') Sound.wake(); }); addEventListener('pagehide', () => Sound.sleep());
+all('.close').forEach(b => { b.onclick = closeSheet; });
+all('.lang').forEach(b => { b.onclick = () => { meta.lang = meta.lang === 'it' ? 'en' : 'it'; msg = ''; store.set('meta', meta); draw(); }; });
+$('#start').onclick = () => { if (S && !S.over) { hideSheets(); draw(); } else newRun(); };
+$('#again').onclick = () => newRun(); $('#same').onclick = () => newRun(S.seed);
+$('#restart').onclick = () => { show('#restartq', true); $('#restartq').scrollIntoView(); }; $('#ryes').onclick = () => newRun(); $('#rno').onclick = () => show('#restartq', false);
+$('#seed').oninput = e => { e.target.value = e.target.value.replace(/\D/g, ''); };
+$('#seedgo').onclick = () => { const n = parseInt($('#seed').value, 10); if (n >= 0) newRun(n); else $('#seed').focus(); };
+$('#copy').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText($('#share').value); ok = true; } catch { $('#share').select(); try { ok = document.execCommand('copy'); } catch {} } $('#copy').textContent = ok ? W().copied : W().copyFail; };
+addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key; if (k === 's' || k === 'S') return mute();
+  if (k === 'Escape') { if (['#menu', '#mapbig', '#gear', '#shop'].some(q => !$(q).hidden)) closeSheet(); else if (card) closeCard(); return; }
+  if ([...all('.sheet')].some(x => !x.hidden)) return;
+  const enter = k === 'Enter' || k === ' ';
+  if (enter && document.activeElement !== document.body && document.activeElement.matches(':focus-visible')) return; // the focused button handles it
+  stopWalk();
+  if (queue.length) { if (enter) { e.preventDefault(); nextTip(); } return; }
+  if (k === 'p' || k === 'P') return openGear('hero'); if (k === 'z' || k === 'Z') return openGear('bag');
+  if (S.points && !S.fight) { const b = $('#card .row').children[+k - 1]; if (b) b.click(); return; }
+  if (S.fight) { const b = ['attack', 'defend', 'power', 'item', 'flee'][+k - 1]; if (b && !card) $('#' + b).click(); return; }
+  const a = { ArrowUp: 'forward', ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'around' }[k];
+  if (a) { e.preventDefault(); act({ type: a }); } else if (enter) { e.preventDefault(); context(); } else if (k === 'm' || k === 'M') openMap();
+});
+
+// ---- start: pick up where the player left off ----
+function boot(d) {
+  const m = d && d.meta || store.get('meta'), s = d && d.S || store.get('save');
+  if (m) meta = { ...meta, ...m, tips2: m.tips2 || {} };
+  if (s && s.v === 2) S = E.upgrade(s); // a run saved by the first version followed other rules and cannot continue
+  if (S && !S.over) { hideSheets(); msg = W().world[S.floor] + '.'; }
+  else { S = null; show('#title', true); }
+  draw();
+  new ResizeObserver(paint).observe(document.body);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!document.hidden) { tick++; if (S && S.fight || tick % 2) paint(); } }, 110);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ S, meta }));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+}</script>
+</body>
+</html>
