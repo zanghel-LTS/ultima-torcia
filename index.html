@@ -5,6 +5,10 @@
 <title>Ultima torcia</title>
 <meta name="claude:search" content="Ultima torcia (Last Torch) is a turn-based first-person dungeon crawler in Italian and English, on a grid like the classic 1980s and 1990s ones. You explore four dreamlike worlds, fight strange creatures, level up, trade with merchants, equip gear from a backpack, take a sleeping king's crown and walk back out. Inked line art with flat colour, surreal skies and landmarks, a character sheet, an inventory, a map you can tap to walk, and music and sound effects made by code.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1d6b7c">
 <style>
 @font-face{font-family:Delius;src:url(delius.woff2) format('woff2');font-display:swap}
 :root{color-scheme:light;--case:#1d6b7c;--deep:#124653;--ink:#231942;--paper:#fff3da;--red:#c9313f;--gold:#ffd84d;--sky:#8fd8d2;--hand:Delius,'Trebuchet MS',sans-serif}
@@ -513,6 +517,8 @@ function boot(d) {
   new ResizeObserver(paint).observe(document.body);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!document.hidden) { tick++; if (S && S.fight || tick % 2) paint(); } }, 110);
 }
+// on its own web address the game can be put on the home screen and played offline
+if (location.protocol.startsWith('http') && navigator.serviceWorker && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {});
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ S, meta }));
 if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
